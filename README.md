@@ -753,3 +753,61 @@ git add src/config.py src/data.py src/train.py README.md
 git commit -m "Step 11: Add train.py with GridSearchCV, argparse and MLflow"
 git tag step-11
 ```
+
+---
+
+## Step 12 — Train all 4 models
+
+**Goal:** run `train.py` for every model → all the runs are saved in MLflow.
+
+```bash
+uv run src/train.py --model logistic_regression
+uv run src/train.py --model decision_tree
+uv run src/train.py --model random_forest
+uv run src/train.py --model xgboost
+```
+
+**Where are the models?** → in MLflow
+- `log_model` saves the best model of every run → one place for all our trained models
+- Run `train.py` again → a **new** run, the earlier runs stay → we can go back to any of them
+
+**Compare the runs in the MLflow UI:**
+
+```bash
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+- Experiment `fraud-detection` → select the 4 runs → **Compare** → `cv_pr_auc` side by side
+
+**Get a model back from MLflow:**
+
+1. Find its run id
+   - UI → experiment `fraud-detection` → click the run → copy the **Run ID**
+   - or in code, best first (as in notebook 03):
+
+     ```python
+     runs = mlflow.search_runs(experiment_names=["fraud-detection"], order_by=["metrics.cv_pr_auc DESC"])
+     run_id = runs.iloc[0]["run_id"]
+     ```
+
+2. Load it
+
+   ```python
+   mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)   # first! where our runs are saved
+   model = mlflow.sklearn.load_model(f"runs:/{run_id}/model")
+   model.predict_proba(X)
+   ```
+
+- ⚠️ No `set_tracking_uri` → MLflow makes a new **empty** `mlflow.db` in the current folder → `Run with id=... not found`
+- The file itself: UI → the run → **Artifacts** → `model` → `model.pkl` (download)
+- From Step 13 → the best model is in the **Model Registry** → load it by name: `models:/fraud-detector/1`
+
+- The full comparison of the 4 models → `evaluate.py` in the next step
+
+**Save the step:**
+
+```bash
+git add README.md
+git commit -m "Step 12: Train all 4 models"
+git tag step-12
+```
