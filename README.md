@@ -219,3 +219,56 @@ git add .gitignore data/raw/.gitkeep README.md
 git commit -m "Step 3: Add data folder and ignore the raw CSV"
 git tag step-03
 ```
+
+---
+
+## Step 4 — EDA notebook
+
+**Goal:** understand the data before training any model.
+
+```bash
+mkdir notebooks
+# create notebooks/01_eda.ipynb and choose the .venv kernel
+```
+
+- 💡 In VS Code / Jupyter → choose the kernel from `.venv` (that's why we added `ipykernel`)
+- One cell = one small step
+
+**What we checked in [`notebooks/01_eda.ipynb`](notebooks/01_eda.ipynb):**
+
+| Check | Result |
+|---|---|
+| Shape | 284,807 rows × 31 columns |
+| Missing values | 0 ✅ |
+| Duplicates | 1,081 rows (0.38%) → drop them |
+| Fraud | 492 = **0.17%** → very imbalanced |
+| Amount | frauds are usually small (median 9.25 vs 22.00) |
+| Time (KDE per class) | normal transactions drop in hours 1-7, frauds don't |
+| V features | V3, V14, V17, V12, V10 are very different for fraud |
+| Correlation | top: V17, V14, V12, V10 — but it sees **linear** relations only |
+| Mutual Information | same top 4 + catches non-linear ones (V11, V27 rank higher) |
+
+**Correlation vs Mutual Information:**
+
+- `Class` is 0 / 1 → Pearson correlation can miss a useful feature
+- **Mutual Information** (`mutual_info_classif`) → how much a feature lowers our uncertainty about `Class`
+  - $MI(X, Y) = H(Y) - H(Y \mid X)$ → `0` = no information
+  - Not a statistical test (like ANOVA / Chi-square) → it comes from information theory
+  - Our features are all continuous → default `discrete_features="auto"` works
+  - Categorical features → encode them first, then list them in `discrete_features=[...]`
+
+**Key takeaways:**
+
+- Very imbalanced (0.17% fraud) → a model that always says "normal" gets 99.8% accuracy
+- 1,081 duplicated rows in the data
+- `Amount` is very skewed (most values small, a few huge)
+- `Time` has a day / night pattern, but almost no correlation or MI with `Class`
+- V17, V14, V12, V10 are strong in every check / V13, V15, V22–V26 are weak
+
+**Save the step:**
+
+```bash
+git add notebooks/01_eda.ipynb README.md
+git commit -m "Step 4: Add EDA notebook"
+git tag step-04
+```
