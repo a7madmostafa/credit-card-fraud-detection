@@ -1324,3 +1324,47 @@ git add app.py app_pages/champion.py app_pages/home.py README.md
 git commit -m "Step 17: Add Streamlit app with Home page"
 git tag step-17
 ```
+
+---
+
+## Step 18 — The EDA page
+
+**Goal:** show the main charts of the EDA notebook in the app.
+
+**New file [`app_pages/eda.py`](app_pages/eda.py) + one new line in `app.py`:**
+
+```python
+st.Page("app_pages/eda.py", title="Explore the data", icon="📊"),
+```
+
+**What the page shows:**
+
+| Section | Chart |
+|---|---|
+| Overview | 4 cards: transactions, frauds, fraud %, duplicates |
+| Normal vs Fraud | bar chart |
+| Amount | boxplot (log scale) + table by class |
+| Transactions per hour | histogram for normal and for fraud |
+| V features | **choose a feature** → its histogram for normal vs fraud |
+
+**New Streamlit ideas:**
+
+- `@st.cache_data` → load the data only **once**
+  - Streamlit runs the whole page again on every click
+  - Without cache → reads the 150 MB file again every time (slow) ❌
+  - With cache → the first time reads it, then reuses it ✅
+- `st.pyplot(fig)` → show a matplotlib chart (same charts as the notebook)
+- `st.selectbox` → a drop-down list → choose a feature → the page runs again → new chart
+- `density=True` in the histogram → compare the **shapes** (492 frauds vs 284,315 normal)
+
+**Let's check it:**
+- Open **Explore the data** in the side menu → 4 charts, no errors ✅
+- Choose `V3` → the chart changes → frauds are far to the left ✅
+
+**Save the step:**
+
+```bash
+git add app.py app_pages/eda.py app_pages/home.py README.md
+git commit -m "Step 18: Add EDA page to the Streamlit app"
+git tag step-18
+```

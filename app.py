@@ -22,5 +22,6 @@ st.set_page_config(page_title="Credit Card Fraud Detection", page_icon="💳", l
 # The menu: the first page in the list is the default page
 page = st.navigation([
     st.Page("app_pages/home.py", title="Home", icon="🏠"),
+    st.Page("app_pages/eda.py", title="Explore the data", icon="📊"),
 ])
 page.run()

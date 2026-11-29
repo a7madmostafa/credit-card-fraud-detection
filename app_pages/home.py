@@ -52,5 +52,6 @@ with col_right:
 st.header("🧭 How to use the app")
 st.markdown("""
 - **Home** → this page
+- **Explore the data** → the main charts of the EDA
 - More pages are coming in the next steps 🚧
 """)
