@@ -978,3 +978,93 @@ git add src/config.py src/evaluate.py reports/ README.md
 git commit -m "Step 13: Add evaluate.py to pick, threshold and test the best model"
 git tag step-13
 ```
+
+---
+
+## Step 14 — `src/predict.py`: use the model on new transactions
+
+**Goal:** the model is ready → use it on any CSV of transactions.
+
+**What [`src/predict.py`](src/predict.py) does:**
+
+1. Load `fraud-detector@champion` from the MLflow Model Registry → the model **and** its threshold (a tag)
+2. Read a CSV file
+3. Add 2 columns:
+   - `fraud_probability` → from 0 to 1
+   - `is_fraud` → `1` if the probability ≥ threshold (0.029)
+4. Save to a new CSV
+
+**Small functions** (the Streamlit app will reuse them 👀):
+
+| Function | What it does |
+|---|---|
+| `get_champion_version()` | which version is `@champion` now? → `"1"` (`None` if there is no champion yet) |
+| `load_model_version(version)` | load that version + its tags → `{"model_name", "threshold", "version", "model"}` |
+| `load_best_model()` | the 2 above together → the `@champion` model (or `None`) |
+| `predict_fraud(best, transactions)` | returns the transactions + the 2 new columns |
+
+**Load from the Registry:**
+
+```python
+version = MlflowClient().get_model_version_by_alias(REGISTERED_MODEL_NAME, CHAMPION_ALIAS).version
+tags = MlflowClient().get_model_version(REGISTERED_MODEL_NAME, version).tags
+threshold = float(tags["threshold"])   # tags are saved as text
+model = mlflow.sklearn.load_model(f"models:/{REGISTERED_MODEL_NAME}/{version}")
+```
+
+- Step 1: ask the alias → the version number (fast, no model loading)
+- Step 2: load **that** version → `models:/fraud-detector/1` → no run IDs, no file paths
+- Why 2 steps? → the app needs to know the version **before** loading (Step 19) 👀
+- No champion yet (a fresh clone) → MLflow raises an error → we catch it and return `None`
+
+- Not `load_data()` (Step 11) → it needs `Class`, but new data has none
+- `drop(columns=[TARGET] + DROP_COLUMNS, errors="ignore")` → the same columns as in training, and no error when `Class` is missing
+
+**argparse again** → choose the files from the terminal:
+
+```bash
+uv run src/predict.py                                          # default: test.csv
+uv run src/predict.py --input my_file.csv --output my_predictions.csv
+```
+
+**Let's run it:**
+
+```
+Loading fraud-detector@champion from the Model Registry...
+Model: xgboost | version: 1 | threshold: 0.029
+
+Reading: ...\data\cleaned\test.csv
+Transactions: 56746
+
+Let's predict...
+Flagged as fraud: 101
+Real frauds in the file: 95 | caught: 77
+
+Top 5 most suspicious transactions:
+       Amount  fraud_probability  is_fraud
+52638  273.01              0.999         1
+5638   112.33              0.999         1
+18427  118.30              0.999         1
+7011    33.59              0.999         1
+17342    1.00              0.999         1
+
+Saved: ...\reports\predictions.csv
+```
+
+- 101 flagged = 77 real frauds + 24 false alarms → same as `evaluate.py` ✅
+- Also tested on a file **without** `Class` → works ✅
+
+**`predictions.csv` is big (~30 MB)** → add to `.gitignore`:
+
+```
+# Predictions (big file, created by: uv run src/predict.py)
+reports/predictions.csv
+```
+
+**Save the step:**
+
+```bash
+git add src/predict.py .gitignore README.md
+git commit -m "Step 14: Add predict.py for batch predictions"
+git tag step-14
+```
