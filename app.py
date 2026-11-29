@@ -23,5 +23,6 @@ st.set_page_config(page_title="Credit Card Fraud Detection", page_icon="💳", l
 page = st.navigation([
     st.Page("app_pages/home.py", title="Home", icon="🏠"),
     st.Page("app_pages/eda.py", title="Explore the data", icon="📊"),
+    st.Page("app_pages/prediction.py", title="Predict fraud", icon="🔎"),
 ])
 page.run()

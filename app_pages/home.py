@@ -53,5 +53,5 @@ st.header("🧭 How to use the app")
 st.markdown("""
 - **Home** → this page
 - **Explore the data** → the main charts of the EDA
-- More pages are coming in the next steps 🚧
+- **Predict fraud** → try the model on a random transaction or upload your own CSV
 """)

@@ -1368,3 +1368,69 @@ git add app.py app_pages/eda.py app_pages/home.py README.md
 git commit -m "Step 18: Add EDA page to the Streamlit app"
 git tag step-18
 ```
+
+---
+
+## Step 19 — The Prediction page
+
+**Goal:** let anyone use the model from the browser.
+
+**New file [`app_pages/prediction.py`](app_pages/prediction.py) + one new line in `app.py`:**
+
+```python
+st.Page("app_pages/prediction.py", title="Predict fraud", icon="🔎"),
+```
+
+**We reuse `predict.py` → no new prediction code:**
+
+```python
+from predict import predict_fraud
+from app_pages.champion import get_model      # the same model as Home (Step 17)
+```
+
+- Same model, same threshold, same result as the terminal ✅
+- That's why we wrote small functions in Step 14 👍
+
+**The page has 2 tabs (`st.tabs`):**
+
+| Tab | What it does |
+|---|---|
+| 🎲 Random transaction | pick one from the test set → probability, model's answer, real answer |
+| 📁 Upload a CSV | upload a file → table of results (most suspicious first) → download |
+
+**New Streamlit ideas:**
+
+- `st.tabs([...])` → tabs on one page
+- `st.checkbox` → "Pick only from real frauds"
+- `st.button` → `True` only when clicked → pick a new transaction
+- `st.success` / `st.error` → green / red message → "The model is right ✅ / wrong ❌"
+- `st.file_uploader` → upload a CSV → read it with `pd.read_csv`
+- `st.download_button` → download the predictions (and a sample file to try)
+
+**Simple safety check:** if the uploaded file misses columns → show which ones (no crash)
+
+```python
+# The columns the model needs: V1...V28 + Amount, without DROP_COLUMNS (V13, V15, ...) -> 22 columns
+FEATURES = [col for col in [f"V{i}" for i in range(1, 29)] + ["Amount"] if col not in DROP_COLUMNS]
+
+missing = [col for col in FEATURES if col not in transactions.columns]
+if missing:
+    st.error(f"These columns are missing: {missing}")
+```
+
+- `FEATURES` comes from `DROP_COLUMNS` in `config.py` → one place → the app never asks for a column the model doesn't use
+- Extra columns (like `Time`, `V13`) are OK → `predict_fraud()` drops them
+
+**Let's check it:**
+- Random fraud ×5 → we got 5 caught → random: with 81% recall, about 1 in 5 frauds is missed → try more clicks ✅
+  - A missed fraud shows a **low** probability → a good example: the model is not perfect
+- Upload 4 transactions (2 frauds) → **2 flagged** ✅
+- Upload a file with only `Amount, V1` → clear error message, no crash ✅
+
+**Save the step:**
+
+```bash
+git add app.py app_pages/prediction.py app_pages/home.py README.md
+git commit -m "Step 19: Add prediction page to the Streamlit app"
+git tag step-19
+```
