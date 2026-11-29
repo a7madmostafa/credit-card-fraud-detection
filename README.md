@@ -44,6 +44,95 @@ git diff step-11 -- src/train.py   # compare your code with ours
 
 - Fell behind or broke your code? → start again from the last step: `git switch -c my-work step-NN`
 
+## 🚀 Quick start
+
+```bash
+git clone https://github.com/a7madmostafa/credit-card-fraud-detection.git
+cd credit-card-fraud-detection
+uv sync                                   # install the packages
+# download creditcard.csv from Kaggle → put it in data/raw/
+uv run main.py                            # data → train → evaluate (~7 min)
+uv run streamlit run app.py               # open the app
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # open MLflow
+uv run src/evaluate.py --list             # the trained models in the terminal
+```
+
+## 🏆 Final results
+
+**Best model: XGBoost** (threshold 0.029, chosen so that precision ≥ 0.7) → `fraud-detector@champion` in the MLflow Model Registry
+
+| On the test set (56,746 transactions) | |
+|---|---|
+| Frauds caught | **77 of 95** (recall 81%) |
+| False alarms | **24** (out of 56,651 normal) |
+| Precision | **76%** of alerts are real frauds |
+| PR-AUC | 0.828 |
+
+| Model | CV PR-AUC (5 folds) |
+|---|---|
+| XGBoost | **0.853** |
+| Random Forest | 0.834 |
+| Decision Tree | 0.787 |
+| Logistic Regression | 0.752 |
+
+- From `reports/test_metrics.csv` and `reports/model_comparison.csv` (created by `evaluate.py`)
+
+## 📁 Project structure
+
+```
+credit-card-fraud-detection/
+├── data/
+│   ├── raw/creditcard.csv         # original data (download, git-ignored)
+│   └── cleaned/                   # train.csv, test.csv (created by src/data.py)
+├── notebooks/
+│   ├── 01_eda.ipynb               # explore the data + save train/test
+│   ├── 02_experiments.ipynb       # try models quickly
+│   └── 03_mlflow.ipynb            # learn MLflow on the experiments
+├── src/
+│   ├── config.py                  # all paths and settings
+│   ├── data.py                    # clean + split
+│   ├── models.py                  # the models + their grids
+│   ├── train.py                   # GridSearchCV + MLflow (one model)
+│   ├── evaluate.py                # best model, threshold, test, registry
+│   └── predict.py                 # predictions for a CSV
+├── app_pages/
+│   ├── champion.py                # get_model(): the @champion model (cached per version)
+│   ├── home.py                    # app page: project + results
+│   ├── eda.py                     # app page: charts
+│   └── prediction.py              # app page: try the model
+├── reports/                       # model comparison, test metrics, charts
+├── app.py                         # Streamlit entry point
+├── main.py                        # the training pipeline (data → train → evaluate)
+├── pyproject.toml / uv.lock       # packages (uv)
+└── README.md
+```
+
+## 🗺️ The steps
+
+| # | Step | Tag |
+|---|---|---|
+| 1 | Create the project with `uv init` | `step-01` |
+| 2 | Add packages with `uv add` | `step-02` |
+| 3 | Add the dataset (out of Git) | `step-03` |
+| 4 | EDA notebook | `step-04` |
+| 5 | Clean and save train / test | `step-05` |
+| 6 | Experiments notebook | `step-06` |
+| 7 | MLflow notebook | `step-07` |
+| 8 | `config.py` | `step-08` |
+| 9 | `data.py` | `step-09` |
+| 10 | `models.py` | `step-10` |
+| 11 | `train.py` + MLflow + argparse | `step-11` |
+| 12 | Train all 4 models | `step-12` |
+| 13 | `evaluate.py` + Model Registry | `step-13` |
+| 14 | `predict.py` | `step-14` |
+| 15 | `main.py` (training pipeline) | `step-15` |
+| 16 | Add Streamlit | `step-16` |
+| 17 | App + Home page | `step-17` |
+| 18 | EDA page | `step-18` |
+| 19 | Prediction page | `step-19` |
+| 20 | Test from a fresh clone | `step-20` |
+| 21 | Final README | `step-21` |
+
 ---
 
 # 🛠️ Build Log
@@ -1489,4 +1578,73 @@ if best is None:
 git add app_pages/ README.md
 git commit -m "Step 20: Test from a fresh clone and handle missing model/data in the app"
 git tag step-20
+```
+
+---
+
+## Step 21 — The final README
+
+**Goal:** someone opens the repo → understands it in 1 minute.
+
+**Added at the top of this README:**
+- 🚀 **Quick start** → clone, install, train, open the app (a few commands)
+- 🏆 **Final results** → the best model and its scores
+- 📁 **Project structure** → what every file does
+- 🗺️ **The steps** → all 21 steps with their tags
+
+**The Git history = the steps of this README:**
+
+```bash
+git log --oneline --reverse
+```
+
+```
+22b2f6a Step 1: Create the project with uv init
+e773101 Step 2: Add project dependencies with uv add
+010d16c Step 3: Add data folder and ignore the raw CSV
+6122fa2 Step 4: Add EDA notebook
+93876c2 Step 5: Drop duplicates and save train/test split
+0461a34 Step 6: Add experiments notebook
+d0ec585 Step 7: Add MLflow notebook
+1aa2ab0 Step 8: Add config.py with paths and settings
+687e2f4 Step 9: Add data.py to clean and split the data
+09129dd Step 10: Add models.py with models and grids
+715b9a3 Step 11: Add train.py with GridSearchCV, argparse and MLflow
+332b2ec Step 12: Train all 4 models
+145def4 Step 13: Add evaluate.py to pick, threshold and test the best model
+a208d11 Step 14: Add predict.py for batch predictions
+aa5ea59 Step 15: Add main.py to run the training pipeline
+ff1724e Step 16: Add streamlit dependency
+276c29c Step 17: Add Streamlit app with Home page
+ab16f88 Step 18: Add EDA page to the Streamlit app
+e69fd92 Step 19: Add prediction page to the Streamlit app
+f7a2beb Step 20: Test from a fresh clone and handle missing model/data in the app
+```
+
+- One commit per step → small, clear messages: `Step N: <what we did>`
+- `git show step-11` → see exactly what changed in step 11
+- `git diff step-13 step-14` → see what changed between two steps
+
+**Ideas to try next (exercises):**
+- Add `LightGBM` → `uv add lightgbm` + one entry in `models.py` → `uv run main.py --models lightgbm` → does it beat XGBoost?
+- Change `MIN_PRECISION` in `config.py` to `0.9` → `uv run src/evaluate.py` (no training) → how many frauds do we miss now?
+- Add a threshold **slider** to the Prediction page → see the trade-off live
+
+**Next steps in the real world (not in this project):**
+
+| Tool | Why |
+|---|---|
+| **FastAPI** | the model as an API → other apps (a bank system, a mobile app) send a transaction and get the answer |
+| **Docker** | the project + its environment in one box → runs the same on any machine or server |
+| **Tests + GitHub Actions** | `pytest` checks the code → runs by itself on every `git push` |
+| **Monitoring** | new transactions start to look different from the training data → the model gets worse → train again |
+
+- Same idea as this project, one more step each → the model leaves our laptop and serves real users
+
+**Save the step:**
+
+```bash
+git add README.md
+git commit -m "Step 21: Final README with quick start, results and structure"
+git tag step-21
 ```
