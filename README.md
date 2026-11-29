@@ -475,3 +475,58 @@ git add notebooks/03_mlflow.ipynb .gitignore README.md
 git commit -m "Step 7: Add MLflow notebook"
 git tag step-07
 ```
+
+---
+
+## Step 8 — `src/config.py`: all settings in one place
+
+**Goal:** before writing the scripts, put every path and setting in **one** file.
+
+**Why?**
+- Every script needs the same paths (data, models, reports) and settings (target, random state)
+- Written inside each script → change one value = fix every script ❌
+- In `config.py` → change it once, all scripts get it ✅
+
+```bash
+mkdir src
+# create src/config.py
+```
+
+**What's inside [`src/config.py`](src/config.py):**
+
+| Group | Settings |
+|---|---|
+| Paths | `RAW_DATA_PATH`, `TRAIN_PATH`, `TEST_PATH`, `REPORTS_DIR` |
+| Data | `TARGET = "Class"`, `DROP_COLUMNS` (`Time` + V13, V15, V22-V26 → from notebook 02), `TEST_SIZE`, `RANDOM_STATE` |
+| MLflow | `MLFLOW_TRACKING_URI` (→ `mlflow.db` in the root), `EXPERIMENT_NAME` |
+
+**Two new ideas:**
+
+- `Path(__file__).resolve().parent.parent` → the project root
+  - `__file__` = this file → `.parent` = `src/` → `.parent` again = the root
+  - → the paths work from **any** folder
+- `if __name__ == "__main__":` → code that runs **only** when we run the file directly
+  - `uv run src/config.py` → runs the checks ✅
+  - `from config import TRAIN_PATH` (in another script) → does **not** run them
+
+**Let's check it:**
+
+```bash
+uv run src/config.py
+```
+
+```
+Project root: C:\...\credit-card-fraud-detection
+Raw data: ...\data\raw\creditcard.csv -> exists: True
+Train data: ...\data\cleaned\train.csv -> exists: True
+Test data: ...\data\cleaned\test.csv -> exists: True
+MLflow: sqlite:///C:/.../credit-card-fraud-detection/mlflow.db
+```
+
+**Save the step:**
+
+```bash
+git add src/config.py README.md
+git commit -m "Step 8: Add config.py with paths and settings"
+git tag step-08
+```
