@@ -80,3 +80,73 @@ git tag step-01
 - `git add .` → choose all changed files for the snapshot
 - `git commit -m "..."` → save the snapshot with a clear message
 - `git tag step-01` → put a name on this snapshot so we can come back to it
+
+---
+
+## Step 2 — Add the packages with `uv add`
+
+**Goal:** install the libraries we need and save their versions in the project.
+
+```bash
+uv add pandas numpy matplotlib seaborn scikit-learn imbalanced-learn xgboost mlflow
+uv add --dev ipykernel
+```
+
+- `uv add` does 3 things:
+  - installs the package into `.venv`
+  - writes it in `pyproject.toml` → `dependencies`
+  - locks the exact versions in `uv.lock` → anyone gets the **same** versions
+- `--dev` → a package we need only while developing (not to run the project)
+  - `ipykernel` → lets Jupyter / VS Code run notebooks with our `.venv`
+
+**What each package is for:**
+
+| Package | Used for |
+|---|---|
+| `pandas`, `numpy` | load and work with the data |
+| `matplotlib`, `seaborn` | charts in the EDA |
+| `scikit-learn` | models, splitting, metrics |
+| `imbalanced-learn` | SMOTE (fraud is very rare → imbalanced data) |
+| `xgboost` | a strong boosting model |
+| `mlflow` | track experiments (params, metrics, models) + save / load the models |
+
+> 💡 Streamlit is **not** added now — we add it later when we build the app.
+> We add packages only when we need them.
+
+**Let's check the versions:**
+
+```bash
+uv tree --depth 1
+```
+
+```
+credit-card-fraud-detection v0.1.0
+├── imbalanced-learn v0.14.2
+├── matplotlib v3.11.2
+├── mlflow v3.18.0
+├── numpy v2.5.5
+├── pandas v3.1.1
+├── scikit-learn v1.9.1
+├── seaborn v0.13.2
+├── xgboost v3.4.1
+└── ipykernel v7.4.0 (group: dev)
+```
+
+**Let's check that the imports work:**
+
+```bash
+uv run python -c "import pandas, sklearn, xgboost, mlflow, imblearn; print('All imports OK')"
+```
+
+- Output: `All imports OK` ✅
+
+**Save the step:**
+
+```bash
+git add pyproject.toml uv.lock README.md
+git commit -m "Step 2: Add project dependencies with uv add"
+git tag step-02
+```
+
+- We add only the files we changed (not `.venv` → it's in `.gitignore`)
+- Someone who clones the repo runs `uv sync` → gets the same `.venv` from `uv.lock`
