@@ -637,3 +637,119 @@ git add src/models.py README.md
 git commit -m "Step 10: Add models.py with models and grids"
 git tag step-10
 ```
+
+---
+
+## Step 11 — `src/train.py`: train with GridSearchCV + MLflow
+
+**Goal:** train one model, find its best settings, and **track it with MLflow from the start**.
+
+**Add to `config.py`:**
+
+```python
+CV_FOLDS = 5
+SCORING = "average_precision"   # = PR-AUC
+```
+
+**Add to [`src/data.py`](src/data.py)** → `train.py` and `evaluate.py` both load the data in the same way:
+
+```python
+def load_data(path):
+    """Load train.csv or test.csv -> X (the features we keep) and y (the target)."""
+    df = pd.read_csv(path)
+    X = df.drop(columns=[TARGET] + DROP_COLUMNS)
+    y = df[TARGET]
+    return X, y
+```
+
+- The CSV files keep **all** the columns → `DROP_COLUMNS` is applied when we load them
+- Change the features → change `DROP_COLUMNS` in `config.py`, no need to save the data again
+
+**What [`src/train.py`](src/train.py) does:**
+
+1. Read the model name from the terminal (`argparse`)
+2. `X_train, y_train = load_data(TRAIN_PATH)` → 22 features
+3. `GridSearchCV` → try every combination in the model's `"grid"` (`models.py`)
+4. Save in MLflow: model name, best settings, CV PR-AUC, and the model
+
+**New idea 1 — `argparse`: options from the terminal**
+
+- Without it → to train another model we must **edit the code** ❌
+- With it → we choose from the terminal ✅
+
+```python
+parser = argparse.ArgumentParser(description="Train one model")
+parser.add_argument("--model", choices=list(MODELS), default="logistic_regression")
+args = parser.parse_args()       # read what the user typed
+train_model(args.model)          # args.model = "xgboost", ...
+```
+
+- `--model` → the option name
+- `choices` → only the model names in `MODELS` are allowed (a typo → clear error)
+- `default` → used if we don't write `--model`
+- `--help` comes for free 👇
+
+```bash
+uv run src/train.py --help
+```
+
+```
+usage: train.py [-h] [--model {logistic_regression,decision_tree,random_forest,xgboost}]
+```
+
+**New idea 2 — GridSearchCV + cross-validation**
+
+- For each combination → train on 4 parts, check on the 5th → repeat 5 times → average
+- `cv=StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)` → the **same folds** as notebooks 02 and 03
+  - ⚠️ `cv=5` (a number) → no shuffle → different folds
+- Keeps the combination with the best PR-AUC → `best_params_`, `best_score_`, `best_estimator_`
+
+**MLflow inside the script** (same as `train_and_log()` in notebook 03):
+
+```python
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+mlflow.set_experiment(EXPERIMENT_NAME)          # "fraud-detection"
+
+with mlflow.start_run(run_name=model_name):
+    mlflow.log_param("model_name", model_name)
+    search.fit(X_train, y_train)
+    mlflow.log_params(search.best_params_)
+    mlflow.log_metric("cv_pr_auc", search.best_score_)
+    mlflow.sklearn.log_model(search.best_estimator_, name="model", ...)
+```
+
+**Let's run it:**
+
+```bash
+uv run src/train.py --model logistic_regression
+```
+
+```
+Rows: 226980 | Features: 22 | Frauds: 378
+
+Training logistic_regression... (this can take some time)
+
+Best settings: {'logisticregression__C': 0.1}
+Best CV PR-AUC: 0.7525
+```
+
+- 22 features → 30 columns minus `DROP_COLUMNS` ✅
+- PR-AUC 0.7525 ≈ LR in notebook 03 (0.752) → same folds, same features
+- Open the MLflow UI → experiment `fraud-detection` → the new run is there
+- No MLflow messages in the output? → we hid them at the top of `train.py`:
+
+```python
+os.environ["MLFLOW_LOGGING_LEVEL"] = "ERROR"               # before "import mlflow"
+warnings.filterwarnings("ignore", category=UserWarning)
+```
+
+- Without it → ~10 lines per run (`uv` export, `pip` version, `cloudpickle`, integer columns) → all OK (the same as in notebook 03), but they hide our results
+- Real errors still show ✅
+
+**Save the step:**
+
+```bash
+git add src/config.py src/data.py src/train.py README.md
+git commit -m "Step 11: Add train.py with GridSearchCV, argparse and MLflow"
+git tag step-11
+```

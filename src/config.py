@@ -22,6 +22,10 @@ DROP_COLUMNS = ["Time", "V13", "V15", "V22", "V23", "V24", "V25", "V26"]   # not
 TEST_SIZE = 0.2
 RANDOM_STATE = 42
 
+# ---------- Training ----------
+CV_FOLDS = 5
+SCORING = "average_precision"   # = PR-AUC
+
 # ---------- MLflow ----------
 MLFLOW_TRACKING_URI = f"sqlite:///{(PROJECT_ROOT / 'mlflow.db').as_posix()}"
 EXPERIMENT_NAME = "fraud-detection"

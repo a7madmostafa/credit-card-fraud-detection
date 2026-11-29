@@ -9,13 +9,15 @@ What it does (the same steps as the end of notebooks/01_eda.ipynb):
 
 How to run it:
     uv run src/data.py
+
+Other scripts use load_data():  X_train, y_train = load_data(TRAIN_PATH)
 """
 
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
 from config import (
-    RAW_DATA_PATH, CLEANED_DIR, TRAIN_PATH, TEST_PATH, TARGET, TEST_SIZE, RANDOM_STATE,
+    RAW_DATA_PATH, CLEANED_DIR, TRAIN_PATH, TEST_PATH, TARGET, DROP_COLUMNS, TEST_SIZE, RANDOM_STATE,
 )
 
 
@@ -48,6 +50,13 @@ def prepare_data():
     print(" -", TRAIN_PATH)
     print(" -", TEST_PATH)
 
+
+def load_data(path):
+    """Load train.csv or test.csv -> X (the features we keep) and y (the target)."""
+    df = pd.read_csv(path)
+    X = df.drop(columns=[TARGET] + DROP_COLUMNS)
+    y = df[TARGET]
+    return X, y
 
 
 if __name__ == "__main__":
