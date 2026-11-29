@@ -310,3 +310,83 @@ git add notebooks/01_eda.ipynb data/cleaned/.gitkeep README.md
 git commit -m "Step 5: Drop duplicates and save train/test split"
 git tag step-05
 ```
+
+---
+
+## Step 6 — Experiments notebook
+
+**Goal:** try different models quickly and find what works for fraud.
+
+**In [`notebooks/02_experiments.ipynb`](notebooks/02_experiments.ipynb):**
+
+- Use `train.csv` only (the test stays locked 🔒)
+- **5-fold Stratified cross-validation** → every fold keeps the same fraud percent
+- Metrics: **precision, recall, PR-AUC** (main metric) → accuracy hides the frauds
+- One small function `evaluate_model()` → mean scores + std of PR-AUC
+- Scaling and SMOTE are **inside the pipeline** → they learn from the train folds only
+- `imblearn.pipeline.make_pipeline` → like the sklearn one, but accepts SMOTE
+
+**1. Scaling (LR only, trees don't need it):**
+
+| Scaling | PR-AUC |
+|---|---|
+| `StandardScaler` on `Time` + `Amount` | 0.755 |
+| `StandardScaler` on all columns | 0.753 |
+| `log1p(Amount)` + `StandardScaler` on all | 0.754 |
+
+- Same score → keep the simplest: `StandardScaler` on all columns
+
+**2. Models (no imbalance handling):**
+
+| Model | Precision | Recall | PR-AUC | std |
+|---|---|---|---|---|
+| XGBoost | 0.942 | 0.778 | **0.842** | 0.028 |
+| Random Forest | 0.943 | 0.775 | 0.834 | 0.031 |
+| Logistic Regression | 0.863 | 0.606 | 0.753 | 0.033 |
+| Decision Tree | 0.758 | 0.743 | 0.564 | 0.044 |
+
+- XGBoost and Random Forest → the best, a tie (the gap is smaller than the std)
+
+**3. Imbalance (on LR, Random Forest, XGBoost):**
+
+| Model | Precision | Recall | PR-AUC |
+|---|---|---|---|
+| XGBoost SMOTE | 0.847 | 0.836 | 0.859 |
+| XGBoost `scale_pos_weight` | 0.903 | 0.825 | 0.849 |
+| Random Forest `class_weight` | 0.921 | 0.788 | 0.835 |
+| Random Forest SMOTE | 0.879 | 0.828 | 0.832 |
+| LR `class_weight` | 0.061 | 0.918 | 0.754 |
+| LR SMOTE | 0.055 | 0.907 | 0.752 |
+
+- More recall, less precision → PR-AUC not clearly better → keep the models **without** them
+
+**4. Features (on XGBoost):**
+
+| Features | PR-AUC |
+|---|---|
+| with `Time` | 0.842 |
+| `Hour` instead of `Time` | 0.842 |
+| no time feature | 0.840 |
+| no time + no V13, V15, V22-V26 | **0.845** |
+
+- Rule: if PR-AUC drops less than the std → keep the simpler one
+- `Hour` is relative to the first transaction, not the real clock
+- Drop `Time` and V13, V15, V22-V26 → **22 features** instead of 30
+
+**What we learned:**
+
+- 🌳 **XGBoost and Random Forest** are the best
+- 📏 Scaling matters only for LR, and the way we scale did not change the score
+- ⚖️ `class_weight` / SMOTE → move the balance between precision and recall, the model is not better
+- ✂️ 30 → 22 features with no loss
+- ⚠️ std ≈ 0.03 → a smaller difference is noise, not a real win
+
+**Next:** tune all 4 models with GridSearchCV (Decision Tree: can a depth limit fix the overfit?) and track every run with **MLflow**.
+
+**Save the step:**
+
+```bash
+git add notebooks/02_experiments.ipynb README.md
+git commit -m "Step 6: Add experiments notebook"
+git tag step-06
+```
