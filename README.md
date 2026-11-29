@@ -390,3 +390,88 @@ git add notebooks/02_experiments.ipynb README.md
 git commit -m "Step 6: Add experiments notebook"
 git tag step-06
 ```
+
+---
+
+## Step 7 — MLflow notebook
+
+**Goal:** learn MLflow on the experiments **before** we write the scripts.
+
+**Why MLflow?**
+- In notebook 02 the results live in a Python list → close the notebook = they are gone
+- MLflow saves every run → params, metrics, and the model itself
+
+**MLflow words:**
+
+| Word | Meaning |
+|---|---|
+| Experiment | a folder of related runs (`fraud-notebook`) |
+| Run | one training of one model |
+| Params | model settings (`n_estimators=100`) |
+| Metrics | scores (precision, recall, PR-AUC) |
+| Model | the trained model, saved so we can load it later |
+
+**In [`notebooks/03_mlflow.ipynb`](notebooks/03_mlflow.ipynb):**
+
+- Same setup as notebook 02 → `train.csv` only + the same **5-fold CV** (`random_state=42`)
+- Decisions from notebook 02 → drop `Time` and V13, V15, V22-V26 (22 features)
+- Scaling only inside the LR pipeline, no imbalance handling
+
+```python
+mlflow.set_tracking_uri("sqlite:///../mlflow.db")   # where to save
+mlflow.set_experiment("fraud-notebook")             # experiment name
+
+with mlflow.start_run(run_name="LR"):               # one run
+    mlflow.log_params(model.get_params())           # settings
+    scores = cross_validate(model, X_train, y_train, cv=cv, scoring=SCORING)
+    mlflow.log_metrics(metrics)                     # mean CV scores + std of PR-AUC
+    model.fit(X_train, y_train)                     # CV gives scores only → train once on all the train data
+    mlflow.sklearn.log_model(model, name="model",   # the model
+                             serialization_format="cloudpickle")
+```
+
+- First run → written step by step
+- Then → one function `train_and_log()` → each new model = one line
+- `mlflow.search_runs()` → read all runs back as a DataFrame
+- `mlflow.sklearn.load_model("runs:/<run_id>/model")` → load the best model back
+
+> 💡 `serialization_format="cloudpickle"` → MLflow 3 uses the "safe" `skops` format by default,
+> and it refuses Random Forest and XGBoost. These are our own models → we trust them → `cloudpickle`.
+
+**Results (5-fold CV):**
+
+| Run | Precision | Recall | PR-AUC | std |
+|---|---|---|---|---|
+| XGBoost | 0.940 | 0.791 | **0.845** | 0.030 |
+| Random Forest | 0.936 | 0.778 | 0.829 | 0.036 |
+| LR | 0.855 | 0.590 | 0.752 | 0.028 |
+
+- XGBoost 0.845 = the same as notebook 02 → MLflow only **records**, it does not change the training
+
+**Open the MLflow UI** (from the project root):
+
+```bash
+uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
+```
+
+- Go to http://127.0.0.1:5000 → experiment `fraud-notebook`
+- Select runs → **Compare** → params and metrics side by side
+
+**Keep MLflow files out of Git** → add to `.gitignore`:
+
+```
+# MLflow (runs and models are created on every run)
+mlflow.db
+mlruns/
+```
+
+- `mlflow.db` → the runs (params, metrics)
+- `mlruns/` → the saved model files (created in the folder we run from → `notebooks/mlruns/` here)
+
+**Save the step:**
+
+```bash
+git add notebooks/03_mlflow.ipynb .gitignore README.md
+git commit -m "Step 7: Add MLflow notebook"
+git tag step-07
+```

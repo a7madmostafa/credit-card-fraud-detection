@@ -11,3 +11,7 @@ wheels/
 
 # Data (too big for Git -> download it from Kaggle)
 data/**/*.csv
+
+# MLflow (runs and models are created on every run)
+mlflow.db
+mlruns/
