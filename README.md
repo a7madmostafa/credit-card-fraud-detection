@@ -586,3 +586,54 @@ git add src/data.py README.md
 git commit -m "Step 9: Add data.py to clean and split the data"
 git tag step-09
 ```
+
+---
+
+## Step 10 — `src/models.py`: the models and their settings
+
+**Goal:** one place for the models we keep from the experiments + the settings to tune.
+
+**What's inside [`src/models.py`](src/models.py):** one dictionary `MODELS` → for each name: the model + its grid
+
+| Name | Model | Why keep it (notebook 02) |
+|---|---|---|
+| `logistic_regression` | `StandardScaler` + LogisticRegression | simple baseline |
+| `decision_tree` | DecisionTreeClassifier | overfit with **no depth limit** → can tuning `max_depth` fix it? |
+| `random_forest` | RandomForestClassifier | one of the 2 best |
+| `xgboost` | XGBClassifier | one of the 2 best |
+
+- No `class_weight` / SMOTE → notebook 02: they did not make the models better
+
+```python
+MODELS = {
+    "logistic_regression": {
+        # LR needs scaling -> scaler + model in one pipeline
+        "model": make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)),
+        "grid": {"logisticregression__C": [0.01, 0.1, 1]},  # "step name__setting"
+    },
+    "random_forest": {
+        # trees don't need scaling -> the model alone
+        "model": RandomForestClassifier(n_jobs=-1, random_state=RANDOM_STATE),
+        "grid": {"n_estimators": [100], "max_depth": [None, 10], "min_samples_leaf": [1, 5]},
+    },
+    ...
+}
+```
+
+- `"model"` → the model **GridSearchCV** will tune
+- `"grid"` → the settings it will try (small grids on purpose → training stays fast)
+- One dictionary → a new model = **one** new entry
+
+**Scaling only for LR:**
+- `make_pipeline` (from sklearn, as in the notebooks) → scaler + LR in **one** object
+  - saved together in one file, and the scaler learns only from the train folds → no data leak
+- Trees don't need scaling → the model alone
+- Grid names: in a pipeline → `"step name__setting"` (`logisticregression__C`), for a model alone → just the setting (`max_depth`)
+
+**Save the step:**
+
+```bash
+git add src/models.py README.md
+git commit -m "Step 10: Add models.py with models and grids"
+git tag step-10
+```
