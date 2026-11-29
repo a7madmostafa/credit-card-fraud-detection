@@ -8,3 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Data (too big for Git -> download it from Kaggle)
+data/**/*.csv

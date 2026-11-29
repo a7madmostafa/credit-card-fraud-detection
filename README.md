@@ -150,3 +150,72 @@ git tag step-02
 
 - We add only the files we changed (not `.venv` → it's in `.gitignore`)
 - Someone who clones the repo runs `uv sync` → gets the same `.venv` from `uv.lock`
+
+---
+
+## Step 3 — Add the dataset
+
+**Goal:** put the raw data inside the project, but keep it **out of Git**.
+
+**Dataset:** [Credit Card Fraud Detection — Kaggle](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud)
+
+- 284,807 transactions by European cardholders (2 days, September 2013)
+- Only **492 are fraud** (~0.17%) → very imbalanced data
+- Columns:
+  - `Time` → seconds since the first transaction
+  - `V1` ... `V28` → hidden features (PCA, for privacy)
+  - `Amount` → transaction amount
+  - `Class` → target: `1` = fraud, `0` = normal
+
+**Create the folder and put the file in it:**
+
+```bash
+mkdir -p data/raw
+# download creditcard.csv from Kaggle and move it to data/raw/
+```
+
+> `-p` = **parents**: creates `data` too if it doesn't exist, and gives no error if the folder is already there.
+
+```
+data/
+└── raw/
+    ├── .gitkeep
+    └── creditcard.csv
+```
+
+- `data/raw/` → the original data, **we never edit it**
+- Later we add `data/cleaned/` → the data after cleaning
+
+**Keep the data out of Git** → add to `.gitignore`:
+
+```
+# Data (too big for Git -> download it from Kaggle)
+data/**/*.csv
+```
+
+- The file is ~150 MB → too big for Git / GitHub
+- `data/**/*.csv` → ignore any CSV inside `data/` (and its sub-folders)
+- Git does not save empty folders → we add an empty file `.gitkeep` so `data/raw/` stays in the repo
+
+**Create the empty `.gitkeep` file:**
+
+```powershell
+New-Item data/raw/.gitkeep        # PowerShell
+# touch data/raw/.gitkeep         # Git Bash / Mac / Linux
+```
+
+**Let's check that Git ignores the CSV:**
+
+```bash
+git check-ignore -v data/raw/creditcard.csv
+```
+
+- Output: `.gitignore:13:data/**/*.csv  data/raw/creditcard.csv` ✅ → ignored
+
+**Save the step:**
+
+```bash
+git add .gitignore data/raw/.gitkeep README.md
+git commit -m "Step 3: Add data folder and ignore the raw CSV"
+git tag step-03
+```
