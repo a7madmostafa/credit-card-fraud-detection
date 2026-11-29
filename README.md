@@ -1201,3 +1201,39 @@ git add main.py README.md
 git commit -m "Step 15: Add main.py to run the training pipeline"
 git tag step-15
 ```
+
+---
+
+# 🖥️ Part 2 — The Streamlit app
+
+The model works from the terminal. Now let's build a small **web app** so anyone can use it (no code needed).
+
+## Step 16 — Add Streamlit
+
+**Goal:** install Streamlit → build web apps with Python only (no HTML / JavaScript).
+
+```bash
+uv add streamlit
+uv run streamlit version
+```
+
+```
+Streamlit, version 1.67.0
+```
+
+- We add it **now**, not at Step 2 → add packages only when we need them
+- `pyproject.toml` → `"streamlit>=1.67.0"` is added to `dependencies`
+- Charts → we keep **matplotlib** (we already know it) → no new chart library
+
+**How Streamlit works (in 3 points):**
+- A normal Python script + `st.` commands → `st.title()`, `st.write()`, `st.button()`...
+- Run it with `uv run streamlit run app.py` → opens in the browser
+- Every click → the script runs again from the top
+
+**Save the step:**
+
+```bash
+git add pyproject.toml uv.lock README.md
+git commit -m "Step 16: Add streamlit dependency"
+git tag step-16
+```
