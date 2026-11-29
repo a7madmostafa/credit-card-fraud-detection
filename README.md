@@ -1434,3 +1434,59 @@ git add app.py app_pages/prediction.py app_pages/home.py README.md
 git commit -m "Step 19: Add prediction page to the Streamlit app"
 git tag step-19
 ```
+
+---
+
+## Step 20 — Test everything from a fresh clone
+
+**Goal:** be sure that **anyone** can clone the repo and run the project → no missing file, no missing step.
+
+**What we did (like a new student):**
+
+```bash
+git clone https://github.com/a7madmostafa/credit-card-fraud-detection.git clone-test
+cd clone-test
+uv sync                                   # same packages, same versions (from uv.lock)
+# put creditcard.csv in data/raw/
+uv run main.py                            # training pipeline
+uv run streamlit run app.py               # the app
+```
+
+**Results:**
+
+| Check | Result |
+|---|---|
+| All files are in the repo | ✅ (data, mlflow.db, mlruns/ are ignored → created by the pipeline) |
+| `uv sync` | ✅ ~12s, same versions as `uv.lock` |
+| `uv run main.py` | ✅ ~8 min → XGBoost, 77 caught, 24 false alarms (**same as before**) |
+| `train.csv`, `test.csv` | ✅ same `md5sum` as ours → the same split |
+| `test_metrics.csv`, the 2 charts | ✅ identical files → only `model_comparison.csv` changed (the `trained` time) |
+| MLflow | ✅ 5 runs (4 train + 1 evaluate) + `fraud-detector` version 1 `@champion` |
+| App: Home / Explore / Predict | ✅ same numbers, no errors |
+
+**🐛 Problem we found → fixed:**
+- A student opens the app **before** running `main.py` → no `@champion` model → the page crashes ❌
+- Fix → `get_model()` returns `None` → check it, show a clear message, and stop the page:
+
+```python
+best = get_model()
+if best is None:
+    st.warning("No trained model yet. Run `uv run main.py` first, then refresh this page.")
+    st.stop()   # stop the page here
+```
+
+- `None` is never cached → `get_model()` asks for the version on every page run → after `main.py`, a refresh shows the model ✅
+
+- Added to **Home** and **Predict fraud** (no model) and **Explore the data** (no CSV)
+- Tested with an empty MLflow database → the message shows instead of an error ✅
+
+> 💡 This is why we test from a fresh clone: on our own machine everything already exists,
+> so we never see these problems.
+
+**Save the step:**
+
+```bash
+git add app_pages/ README.md
+git commit -m "Step 20: Test from a fresh clone and handle missing model/data in the app"
+git tag step-20
+```

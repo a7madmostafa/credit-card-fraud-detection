@@ -27,6 +27,11 @@ st.header("🏆 The best model")
 
 best = get_model()
 
+# No model yet? (e.g. just cloned the repo) -> show a message instead of an error
+if best is None:
+    st.warning("No trained model yet. Run `uv run main.py` first, then refresh this page.")
+    st.stop()   # stop the page here
+
 test_metrics = pd.read_csv(REPORTS_DIR / "test_metrics.csv").iloc[0]
 
 st.write(f"Model: **{best['model_name']}** (version {best['version']}) | threshold: **{best['threshold']:.3f}**")

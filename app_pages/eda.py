@@ -22,6 +22,11 @@ def load_data():
 
 st.title("📊 Explore the data")
 
+# No data yet? -> show a message instead of an error
+if not RAW_DATA_PATH.exists():
+    st.warning("Data not found. Download `creditcard.csv` from Kaggle and put it in `data/raw/`.")
+    st.stop()
+
 df = load_data()
 
 # ---------- Overview ----------

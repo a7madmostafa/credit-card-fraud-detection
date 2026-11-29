@@ -28,6 +28,11 @@ st.title("🔎 Predict fraud")
 
 best = get_model()
 
+# No model yet? -> show a message instead of an error
+if best is None:
+    st.warning("No trained model yet. Run `uv run main.py` first, then refresh this page.")
+    st.stop()
+
 test = load_test_data()
 st.write(f"Model: **{best['model_name']}** (version {best['version']}) | threshold: **{best['threshold']:.3f}** "
          "→ fraud if the probability is above the threshold")
