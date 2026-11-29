@@ -811,3 +811,170 @@ git add README.md
 git commit -m "Step 12: Train all 4 models"
 git tag step-12
 ```
+
+---
+
+## Step 13 — `src/evaluate.py`: pick the best model and test it
+
+**Goal:** choose the final model, choose its threshold, and test it **once** on the locked test set 🔓.
+
+**Add to `config.py`:**
+
+```python
+# Business decision: a missed fraud costs more than a false alarm
+MIN_PRECISION = 0.7   # at least 70% of the alerts must be real frauds
+
+REGISTERED_MODEL_NAME = "fraud-detector"   # name in the MLflow Model Registry
+CHAMPION_ALIAS = "champion"   # the registered version that predict.py and the app use
+```
+
+**What [`src/evaluate.py`](src/evaluate.py) does — 5 small functions:**
+
+| Function | What it does |
+|---|---|
+| `show_trained_models(top=10)` | print the top train runs from MLflow (best CV PR-AUC first) → no need to open the UI |
+| `pick_best_model(runs)` | the first run is the best → load its model |
+| `choose_threshold()` | highest recall where precision ≥ 0.7 (train data only) |
+| `evaluate_on_test()` | precision, recall, PR-AUC, confusion matrix, PR curve on the test set → all in an `evaluate_<model>` run in MLflow |
+| `save_results()` | `model_comparison.csv` (best run of each model + when it was trained) + `test_metrics.csv` for the app, register the model as `@champion` |
+
+**Load the best model from MLflow** (same idea as notebook 03):
+
+```python
+runs = mlflow.search_runs(
+    experiment_names=[EXPERIMENT_NAME],
+    filter_string="metrics.cv_pr_auc > 0",   # train runs only
+    order_by=["metrics.cv_pr_auc DESC"],
+)
+best = runs.iloc[0]
+model = mlflow.sklearn.load_model(f"runs:/{best['run_id']}/model")
+```
+
+- `filter_string` → only the runs that have `cv_pr_auc` (the train runs, not the evaluate runs)
+- `order_by` → the best first → `iloc[0]` is the winner
+
+**Where are the trained models?** → 3 ways:
+
+| Way | Command | Shows |
+|---|---|---|
+| MLflow UI | `uv run mlflow ui --backend-store-uri sqlite:///mlflow.db` | everything: compare, filter, charts |
+| MLflow CLI | `uv run mlflow runs list --experiment-id <id>` | date, name, run ID only (no metrics, no sorting) |
+| Our script | `uv run src/evaluate.py --list` | the top 10 runs sorted by CV PR-AUC, then stops |
+
+- The CLI needs the database → set it first: `$env:MLFLOW_TRACKING_URI = "sqlite:///mlflow.db"` (PowerShell) or `export MLFLOW_TRACKING_URI=sqlite:///mlflow.db` (Git Bash / Mac / Linux)
+- The experiment ID → `uv run mlflow experiments search`
+- The CLI can't sort by a metric → that's why `show_trained_models()` uses `search_runs`
+- More or fewer rows → `uv run src/evaluate.py --list --top 5`
+
+**Track the test in MLflow** → `evaluate_on_test()` opens its own run, like `train_model()` in train.py:
+
+```python
+with mlflow.start_run(run_name=f"evaluate_{model_name}"):
+    ...   # score the test set + draw the 2 charts
+    mlflow.log_params({"best_model": model_name, "train_run_id": run_id, "threshold": ..., "min_precision": ...})
+    mlflow.log_metrics(metrics)
+    mlflow.log_artifact(REPORTS_DIR / "confusion_matrix.png")
+    mlflow.log_artifact(REPORTS_DIR / "pr_curve.png")
+```
+
+- `train_run_id` → links this run to the train run (the model + its hyperparameters)
+- The model comparison is not logged here → MLflow already has it (the train runs)
+
+**Why a threshold?**
+- `model.predict()` says "fraud" when the probability ≥ **0.5** → not always the best choice
+- We pick our own: catch as many frauds as possible, but keep **≥ 70%** of alerts real
+- 0.7 is a **business** decision, made before we see any result → a lower value always gives the same or more recall, so "more recall" alone can't choose it
+- ⚠️ Chosen on the **train** data with `cross_val_predict` (out-of-fold, the same 5 folds) → the test set stays unseen
+
+**Let's run it:**
+
+```bash
+uv run src/evaluate.py
+```
+
+```
+1) The trained models (top 10 by CV PR-AUC)
+              model  cv_pr_auc          trained                           run_id
+            xgboost     0.8528 2026-12-03 20:07 6dcdac5354ac44009612c1889aac8ef7
+      random_forest     0.8341 2026-12-03 20:02 10c004f02c7e473d9dad2331a93dcb2c
+      decision_tree     0.7871 2026-12-03 20:00 738cd06ff4b04531a0034e0f8cbc32d8
+logistic_regression     0.7525 2026-12-03 20:00 c4e6de6eaf414171bf6c31bb9422a81e
+Best model: xgboost
+
+2) Choose the threshold (precision >= 0.7)
+Threshold: 0.029 -> precision 0.756, recall 0.852
+
+3) Test on the test set (the first and only time)
+test_precision    0.762
+test_recall       0.811
+test_pr_auc       0.828
+Frauds caught: 77 | Frauds missed: 18 | False alarms: 24
+
+4) Save the reports and register the model
+Registered: fraud-detector version 1 -> @champion
+```
+
+**The 4 models (from Step 12):**
+
+| Model | Best settings | CV PR-AUC | Train time |
+|---|---|---|---|
+| XGBoost | `learning_rate=0.05, max_depth=6, n_estimators=300` | **0.853** | 39s |
+| Random Forest | `max_depth=10, min_samples_leaf=1, n_estimators=100` | 0.834 | 307s |
+| Decision Tree | `max_depth=6, min_samples_leaf=10` | 0.787 | 108s |
+| Logistic Regression | `C=0.1` | 0.753 | 17s |
+
+- XGBoost is the best, but the gap with Random Forest (0.019) is smaller than the std (~0.03) → both are strong
+- XGBoost is also **8× faster** than Random Forest
+- Decision Tree: 0.564 with no depth limit (notebook 02) → **0.787** with `max_depth=6` → tuning matters, but it stays behind the forests
+
+**Results on the test set (XGBoost, threshold 0.029):**
+- Caught **77 of 95** frauds (recall 81%)
+- **24 false alarms** out of 56,651 normal transactions
+- **76%** of the alerts are real frauds (precision 0.76) ✅ above our 0.7 goal
+- Test PR-AUC 0.828 ≈ CV PR-AUC 0.853 → the model works on data it never saw
+
+![Confusion matrix](reports/confusion_matrix.png)
+
+**What gets saved:**
+
+| Where | What |
+|---|---|
+| `reports/model_comparison.csv` | the best run of each model: CV PR-AUC + when it was trained (the app shows it) |
+| `reports/test_metrics.csv` | test precision, recall, PR-AUC |
+| `reports/confusion_matrix.png`, `pr_curve.png` | charts |
+| MLflow run `evaluate_<model>` | params (`train_run_id`, threshold), test metrics, charts |
+| MLflow **Model Registry** | `fraud-detector` → version 1 = `@champion`, with tags `model_name` + `threshold` |
+
+**New idea — MLflow Model Registry:**
+- `log_model` → saves a model inside a run (every train run → all our candidates)
+- Registry → a list of our **official** models: a name + versions (v1, v2, ...)
+- In real projects, everyone who uses the model (scripts, apps, APIs) loads it **from the Registry**, not from a file on a laptop
+
+```python
+model_id = mlflow.get_run(run_id).outputs.model_outputs[0].model_id
+version = mlflow.register_model(
+    f"models:/{model_id}", REGISTERED_MODEL_NAME,
+    tags={"model_name": model_name, "threshold": threshold},
+)
+MlflowClient().set_registered_model_alias(REGISTERED_MODEL_NAME, CHAMPION_ALIAS, version.version)
+```
+
+- Registers the model of the winning **train** run → no new copy, and each version points to its train run
+- MLflow 3 keeps a logged model apart from its run, with its own ID (`m-...`) → we read it from the run, then register `models:/<model_id>` (`runs:/<run_id>/model` still works, but with a warning)
+- `tags` → the threshold travels **with** the model → the model and its threshold can't get separated
+- **Alias** `@champion` → a name that points to one version → `predict.py` and the app ask it which version, then load that one
+  - A better model later → move the alias → they use it, no code change
+  - The new model is bad → move the alias back (rollback in one line)
+  - ⚠️ We move it automatically to keep things simple → in real projects a person checks the new version first
+- Run evaluate again → **version 2** → `@champion` moves to it
+- In the UI → **Models** tab → the versions, their tags, and the alias
+
+- `reports/` is small → we keep it in Git ✅ (the app reads it)
+
+**Save the step:**
+
+```bash
+git add src/config.py src/evaluate.py reports/ README.md
+git commit -m "Step 13: Add evaluate.py to pick, threshold and test the best model"
+git tag step-13
+```

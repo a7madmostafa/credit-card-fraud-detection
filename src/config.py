@@ -26,9 +26,15 @@ RANDOM_STATE = 42
 CV_FOLDS = 5
 SCORING = "average_precision"   # = PR-AUC
 
+# ---------- Evaluation ----------
+# Business decision: a missed fraud costs more than a false alarm
+MIN_PRECISION = 0.7   # at least 70% of the alerts must be real frauds
+
 # ---------- MLflow ----------
 MLFLOW_TRACKING_URI = f"sqlite:///{(PROJECT_ROOT / 'mlflow.db').as_posix()}"
 EXPERIMENT_NAME = "fraud-detection"
+REGISTERED_MODEL_NAME = "fraud-detector"
+CHAMPION_ALIAS = "champion"   # the registered version that predict.py and the app use
 
 
 # Runs only with: uv run src/config.py (not on "from config import ...")
