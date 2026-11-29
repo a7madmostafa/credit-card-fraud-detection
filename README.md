@@ -1237,3 +1237,90 @@ git add pyproject.toml uv.lock README.md
 git commit -m "Step 16: Add streamlit dependency"
 git tag step-16
 ```
+
+---
+
+## Step 17 — `app.py` + the Home page
+
+**Goal:** start the app with one page: what the project is and how good the model is.
+
+**The app structure:**
+
+```
+app.py              # entry point: page settings + the menu
+app_pages/
+├── champion.py     # get_model(): the @champion model (not a page)
+└── home.py         # page 1: Home
+```
+
+- `app_pages/` (not `pages/`) → `pages/` is an old Streamlit name with automatic behavior → we avoid it
+
+**[`app_pages/champion.py`](app_pages/champion.py) — get the model (Home and Predict both use it):**
+
+```python
+@st.cache_resource              # load each version only ONCE (the key is the version number)
+def load_cached(version):
+    return load_model_version(version)
+
+def get_model():
+    version = get_champion_version()    # fast: which version is @champion now?
+    if version is None:
+        return None
+    return load_cached(version)
+```
+
+- `@st.cache_resource` → for **objects** like a model → load once, share between pages and users
+- The cache key = the version → `main.py` moves `@champion` to a new version → a new key → the new model is loaded, **no restart** ✅
+- A cache with no key (`get_model()` with no arguments) → keeps the **old** model until we restart the app ❌
+
+**[`app.py`](app.py) — the entry point:**
+
+```python
+sys.path.append("src")      # the pages can now do: from config import ...
+
+st.set_page_config(page_title="Credit Card Fraud Detection", page_icon="💳", layout="wide")
+
+page = st.navigation([
+    st.Page("app_pages/home.py", title="Home", icon="🏠"),
+])
+page.run()
+```
+
+- `sys.path.append("src")` → tells Python to also look in `src/` for imports → we **reuse** `config.py` and (later) `predict.py`
+- `st.navigation([...])` → the menu of pages → the first one is the default
+- `page.run()` → show the page the user chose
+
+**[`app_pages/home.py`](app_pages/home.py) — what it shows:**
+
+| Section | From where |
+|---|---|
+| The data (4 bullets) | written by hand |
+| Best model name, version + threshold | MLflow Model Registry → `fraud-detector@champion` |
+| Precision / Recall / PR-AUC cards | `reports/test_metrics.csv` |
+| All models table (model, CV PR-AUC, when trained) | `reports/model_comparison.csv` |
+| Confusion matrix | `reports/confusion_matrix.png` |
+
+- **No numbers typed by hand** → train again → the page updates by itself
+- New Streamlit commands:
+  - `st.title`, `st.header`, `st.markdown` → text
+  - `st.columns(3)` → put things side by side
+  - `st.metric` → a big number card
+  - `st.dataframe`, `st.image` → a table, an image
+
+**Let's run it:**
+
+```bash
+uv run streamlit run app.py
+```
+
+- Opens http://localhost:8501 → Home page ✅
+- Shows: Model **xgboost** (version 2, from `main.py` in Step 15) | threshold **0.029**
+- Cards show: Precision **76.2%**, Recall **81.1%**, PR-AUC **0.828** → the same numbers as Step 13 ✅
+
+**Save the step:**
+
+```bash
+git add app.py app_pages/champion.py app_pages/home.py README.md
+git commit -m "Step 17: Add Streamlit app with Home page"
+git tag step-17
+```
