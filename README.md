@@ -1068,3 +1068,136 @@ git add src/predict.py .gitignore README.md
 git commit -m "Step 14: Add predict.py for batch predictions"
 git tag step-14
 ```
+
+---
+
+## Step 15 — `main.py`: the training pipeline in one command
+
+**Goal:** instead of typing 6 commands → type **one**.
+
+**Before (by hand):**
+
+```bash
+uv run src/data.py
+uv run src/train.py --model logistic_regression
+uv run src/train.py --model decision_tree
+uv run src/train.py --model random_forest
+uv run src/train.py --model xgboost
+uv run src/evaluate.py
+```
+
+**After:**
+
+```bash
+uv run main.py                          # all the models
+uv run main.py --models xgboost         # only xgboost, then evaluate
+```
+
+**Training ≠ using the model** (like real projects):
+- `main.py` = the **training pipeline** → data → train → evaluate → it ends at the Registry (`@champion`)
+- Using the model is a **separate job** → `predict.py` or the app, any time, on new data
+- That's why `predict.py` is not in `main.py`
+
+**`--models`** → no need to train everything again:
+- You changed the grid of xgboost → `uv run main.py --models xgboost`
+- `evaluate.py` still compares **all** the train runs in MLflow → the old runs of the other models count too
+- No questions (`input()`) → a pipeline runs alone (on a schedule, on a server) → choices come from arguments
+
+**How [`main.py`](main.py) joins the scripts:**
+
+- It runs the **same commands** for us, in the right order
+- One small function `run_step(title, script, *args)`:
+  - prints a title
+  - runs one script with `subprocess.run`
+  - prints how long it took
+
+```python
+subprocess.run([sys.executable, SRC / "train.py", "--model", "xgboost"], check=True)
+```
+
+- `subprocess.run` → run a command, exactly like typing it in the terminal
+- `sys.executable` → the Python of our `.venv`
+- `check=True` → if a script fails → **stop** (no evaluate with missing models)
+- `*args` → any extra words (like `"--model", "xgboost"`) are passed to the script as they are
+- Each script still works alone → `main.py` only calls them
+
+**2 small details:**
+
+```python
+SRC = Path(__file__).resolve().parent / "src"   # the folder of main.py -> works from any folder
+
+sys.path.append(str(SRC))
+from models import MODELS                       # the model names: one list, in models.py
+```
+
+- `Path(__file__)` → the path of `main.py` itself → not the folder we run it from (like `PROJECT_ROOT` in `config.py`)
+- `from models import MODELS` → add a model to `models.py` → `main.py` and `--models` know it too
+  - The cost: loads sklearn + xgboost (~2 s) → fine for a pipeline that runs for minutes
+
+**Let's run it:**
+
+```bash
+uv run main.py
+```
+
+```
+============================================================
+1) Prepare the data
+============================================================
+...
+-> done in 11s
+
+============================================================
+2) Train: logistic_regression
+============================================================
+...
+Best CV PR-AUC: 0.7525
+-> done in 12s
+...   (decision_tree, random_forest, xgboost)
+
+============================================================
+3) Evaluate the best model (-> Registry @champion)
+============================================================
+Created version '2' of model 'fraud-detector'.
+1) The trained models (top 10 by CV PR-AUC)
+              model  cv_pr_auc          trained                           run_id
+            xgboost     0.8528 2026-12-03 20:15 7c191d0301a94c238af00d39fef3e4ac
+            xgboost     0.8528 2026-12-03 20:07 6dcdac5354ac44009612c1889aac8ef7
+      random_forest     0.8341 2026-12-03 20:11 9443bbaf6dc04ca79e442abbb8a1d013
+      random_forest     0.8341 2026-12-03 20:02 10c004f02c7e473d9dad2331a93dcb2c
+...
+Best model: xgboost
+...
+Frauds caught: 77 | Frauds missed: 18 | False alarms: 24
+Registered: fraud-detector version 2 -> @champion
+-> done in 17s
+
+All done! Now use the model:
+  uv run src/predict.py                                      # predictions for a CSV
+  uv run streamlit run app.py                                # the app
+  uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # the runs + the Registry
+```
+
+| Step | Time |
+|---|---|
+| Data | 11s |
+| Train ×4 (LR, DT, RF, XGB) | 12s + 100s + 263s + 39s |
+| Evaluate | 17s |
+| **Total** | **~7 min** |
+
+- Every model shows **twice** → the runs of Step 12 + the runs of `main.py` → the same CV PR-AUC to the last decimal
+- Same results as running the scripts one by one ✅
+- `git status` → only the `trained` column of `model_comparison.csv` changed → the scores, the threshold, the charts are the **same** → the project is **reproducible** (`random_state=42`)
+- MLflow Model Registry → `fraud-detector` **version 2** (every evaluate = a new version, and `@champion` moves to it)
+- Then `predict.py` and the app load `@champion` → they always use the model that `evaluate.py` just chose
+
+> 💡 Bigger projects use pipeline tools: **DVC** (re-runs only the steps whose inputs changed),
+> **Airflow / Prefect** (schedules, retries, monitoring). Same idea as `main.py`, with more power.
+
+**Save the step:**
+
+```bash
+git add main.py README.md
+git commit -m "Step 15: Add main.py to run the training pipeline"
+git tag step-15
+```
