@@ -272,3 +272,41 @@ git add notebooks/01_eda.ipynb README.md
 git commit -m "Step 4: Add EDA notebook"
 git tag step-04
 ```
+
+---
+
+## Step 5 — Clean and save the data
+
+**Goal:** save a clean train / test split → every next step uses the **same** data.
+
+**New cells at the end of [`01_eda.ipynb`](notebooks/01_eda.ipynb):**
+
+1. Drop duplicates → 284,807 → **283,726** rows
+2. Split with `train_test_split(test_size=0.2, stratify=y, random_state=42)`
+3. Save to `data/cleaned/`
+
+```
+data/
+├── raw/creditcard.csv      # original (never edited)
+└── cleaned/
+    ├── train.csv           # 226,980 rows (80%)
+    └── test.csv            #  56,746 rows (20%)
+```
+
+- `stratify=y` → both sets have the same fraud percent: **0.167%** ✅
+- `random_state=42` → the same split every time we run
+- The **test set is locked** 🔒 → we use it only at the very end to evaluate the best model
+- The CSVs are ignored by Git (`data/**/*.csv`) → we add `.gitkeep` to keep the folder
+
+```powershell
+New-Item data/cleaned/.gitkeep    # PowerShell
+# touch data/cleaned/.gitkeep     # Git Bash / Mac / Linux
+```
+
+**Save the step:**
+
+```bash
+git add notebooks/01_eda.ipynb data/cleaned/.gitkeep README.md
+git commit -m "Step 5: Drop duplicates and save train/test split"
+git tag step-05
+```
