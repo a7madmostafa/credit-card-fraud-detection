@@ -530,3 +530,59 @@ git add src/config.py README.md
 git commit -m "Step 8: Add config.py with paths and settings"
 git tag step-08
 ```
+
+---
+
+## Step 9 — `src/data.py`: prepare the data
+
+**Goal:** turn the cleaning cells of the EDA notebook into a script we can run any time.
+
+**What [`src/data.py`](src/data.py) does:**
+
+1. Load `data/raw/creditcard.csv`
+2. Drop duplicates
+3. Split train / test (`stratify`, `random_state=42`)
+4. Save `data/cleaned/train.csv` and `test.csv`
+
+- All paths and settings come from `config.py` → `from config import TRAIN_PATH, ...`
+- One function `prepare_data()` → the 4 steps in order
+- `if __name__ == "__main__": prepare_data()` → runs when we call the script
+
+> 💡 We keep **all** the columns in the saved files → notebooks 02 and 03 still work.
+> The model drops `Time` and the weak features later (`DROP_COLUMNS` in `config.py`).
+
+**Let's run it:**
+
+```bash
+uv run src/data.py
+```
+
+```
+Loading the raw data...
+Rows: 284807
+
+Let's drop the duplicates...
+Rows after dropping duplicates: 283726
+
+Let's split into train and test...
+Train rows: 226980 | fraud %: 0.167
+Test rows: 56746 | fraud %: 0.167
+
+Saved:
+ - ...\data\cleaned\train.csv
+ - ...\data\cleaned\test.csv
+```
+
+**Let's check it gives the same files as the notebook:**
+
+```bash
+md5sum data/cleaned/*.csv   # same hash before and after → identical files ✅
+```
+
+**Save the step:**
+
+```bash
+git add src/data.py README.md
+git commit -m "Step 9: Add data.py to clean and split the data"
+git tag step-09
+```
