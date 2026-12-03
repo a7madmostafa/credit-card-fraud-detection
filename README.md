@@ -455,6 +455,9 @@ git tag step-05
 
 - XGBoost and Random Forest → the best, a tie (the gap is smaller than the std)
 
+> 💡 Precision > recall here because `predict()` uses a **0.5** threshold.
+> We choose the model by PR-AUC (threshold-free), then in Step 13 we lower the threshold to raise recall.
+
 **3. Imbalance (on LR, Random Forest, XGBoost):**
 
 | Model | Precision | Recall | PR-AUC |
