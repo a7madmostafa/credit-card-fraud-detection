@@ -111,6 +111,7 @@ credit-card-fraud-detection/
 
 | # | Step | Tag |
 |---|---|---|
+| 0 | Install `uv` (once, no commit) | — |
 | 1 | Create the project with `uv init` | `step-01` |
 | 2 | Add packages with `uv add` | `step-02` |
 | 3 | Add the dataset (out of Git) | `step-03` |
@@ -136,6 +137,24 @@ credit-card-fraud-detection/
 ---
 
 # 🛠️ Build Log
+
+## Step 0 — Install `uv`
+
+**Goal:** have `uv` on your computer (only once).
+
+- `uv` → a tool that manages Python projects: creates the environment, installs packages, and can even install Python itself
+- Very fast ⚡ (written in Rust) → replaces `pip` + `venv` in one tool
+- Install it from the official page → choose the command for your OS (Windows / macOS / Linux):
+  👉 https://docs.astral.sh/uv/getting-started/installation/
+- Check it works (open a **new** terminal first):
+
+```bash
+uv --version
+```
+
+- No files and no commit here → Step 1 starts the project
+
+---
 
 ## Step 1 — Create the project with `uv`
 
