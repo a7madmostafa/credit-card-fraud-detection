@@ -505,6 +505,11 @@ git tag step-06
 
 **Goal:** learn MLflow on the experiments **before** we write the scripts.
 
+**What is MLflow?**
+- An open-source tool to manage the ML life cycle: track experiments, save models, and manage model versions (Model Registry)
+- Works with any library (scikit-learn, XGBoost, ...) → a few lines of code + a web UI to see the results
+- Learn more → 📖 https://mlflow.org/docs/latest/ml/
+
 **Why MLflow?**
 - In notebook 02 the results live in a Python list → close the notebook = they are gone
 - MLflow saves every run → params, metrics, and the model itself
