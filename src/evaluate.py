@@ -50,7 +50,9 @@ def show_trained_models(top=10):
 def pick_best_model(runs):
     """The first run is the best (runs are sorted) -> load its model."""
     best = runs.iloc[0]
-    model = mlflow.sklearn.load_model(f"runs:/{best['run_id']}/model")
+    # MLflow 3: each logged model has its own ID (m-...) -> load it by ID, whatever name train.py gave it
+    model_id = mlflow.get_run(best["run_id"]).outputs.model_outputs[0].model_id
+    model = mlflow.sklearn.load_model(f"models:/{model_id}")
     return best["params.model_name"], best["run_id"], model
 
 

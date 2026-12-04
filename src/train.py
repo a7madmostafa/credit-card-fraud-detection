@@ -58,7 +58,7 @@ def train_model(model_name):
         mlflow.log_metric("cv_pr_auc", search.best_score_)
         mlflow.sklearn.log_model(
             search.best_estimator_,
-            name="model",
+            name=model_name,   # e.g. "xgboost" -> easy to spot in the MLflow UI
             input_example=X_train.head(1),
             serialization_format="cloudpickle",  # our own model -> we trust it
         )

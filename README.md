@@ -831,8 +831,10 @@ with mlflow.start_run(run_name=model_name):
     search.fit(X_train, y_train)
     mlflow.log_params(search.best_params_)
     mlflow.log_metric("cv_pr_auc", search.best_score_)
-    mlflow.sklearn.log_model(search.best_estimator_, name="model", ...)
+    mlflow.sklearn.log_model(search.best_estimator_, name=model_name, ...)
 ```
+
+- `name=model_name` → the saved model is called `xgboost`, `random_forest`, ... → easy to spot in the MLflow UI
 
 **Let's run it:**
 
@@ -910,12 +912,13 @@ uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
 
    ```python
    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)   # first! where our runs are saved
-   model = mlflow.sklearn.load_model(f"runs:/{run_id}/model")
+   model_id = mlflow.get_run(run_id).outputs.model_outputs[0].model_id   # MLflow 3: the model has its own ID (m-...)
+   model = mlflow.sklearn.load_model(f"models:/{model_id}")
    model.predict_proba(X)
    ```
 
 - ⚠️ No `set_tracking_uri` → MLflow makes a new **empty** `mlflow.db` in the current folder → `Run with id=... not found`
-- The file itself: UI → the run → **Artifacts** → `model` → `model.pkl` (download)
+- `models:/<model_id>` → works whatever `name` train.py gave the model (`runs:/<run_id>/model` needs the exact name, and MLflow 3 calls it deprecated)
 - From Step 13 → the best model is in the **Model Registry** → load it by name: `models:/fraud-detector/1`
 
 - The full comparison of the 4 models → `evaluate.py` in the next step
@@ -963,7 +966,8 @@ runs = mlflow.search_runs(
     order_by=["metrics.cv_pr_auc DESC"],
 )
 best = runs.iloc[0]
-model = mlflow.sklearn.load_model(f"runs:/{best['run_id']}/model")
+model_id = mlflow.get_run(best["run_id"]).outputs.model_outputs[0].model_id
+model = mlflow.sklearn.load_model(f"models:/{model_id}")
 ```
 
 - `filter_string` → only the runs that have `cv_pr_auc` (the train runs, not the evaluate runs)
@@ -1076,7 +1080,7 @@ MlflowClient().set_registered_model_alias(REGISTERED_MODEL_NAME, CHAMPION_ALIAS,
 ```
 
 - Registers the model of the winning **train** run → no new copy, and each version points to its train run
-- MLflow 3 keeps a logged model apart from its run, with its own ID (`m-...`) → we read it from the run, then register `models:/<model_id>` (`runs:/<run_id>/model` still works, but with a warning)
+- MLflow 3 keeps a logged model apart from its run, with its own ID (`m-...`) → we read it from the run, then load and register `models:/<model_id>`
 - `tags` → the threshold travels **with** the model → the model and its threshold can't get separated
 - **Alias** `@champion` → a name that points to one version → `predict.py` and the app ask it which version, then load that one
   - A better model later → move the alias → they use it, no code change
