@@ -13,8 +13,8 @@ wheels/
 data/**/*.csv
 
 # MLflow (runs and models are created on every run)
-mlflow.db
-mlruns/
+# mlflow.db
+# mlruns/
 
 # Predictions (big file, created by: uv run src/predict.py)
 reports/predictions.csv
