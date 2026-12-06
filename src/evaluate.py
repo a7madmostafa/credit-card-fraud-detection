@@ -6,6 +6,8 @@ Only see the trained models:  uv run src/evaluate.py --list
 """
 
 import argparse
+import json
+import shutil
 from datetime import datetime
 
 import pandas as pd
@@ -21,7 +23,7 @@ from sklearn.metrics import (
 
 from config import (
     TRAIN_PATH, TEST_PATH, CV_FOLDS, RANDOM_STATE, MIN_PRECISION,
-    REPORTS_DIR,
+    REPORTS_DIR, TARGET, CHAMPION_DIR, CHAMPION_INFO_PATH, SAMPLE_PATH, SAMPLE_SIZE,
     MLFLOW_TRACKING_URI, EXPERIMENT_NAME, REGISTERED_MODEL_NAME, CHAMPION_ALIAS,
 )
 from data import load_data
@@ -130,6 +132,33 @@ def save_results(runs, model_name, run_id, threshold, metrics):
     # (real world: a person checks the new version first, then moves the alias)
     MlflowClient().set_registered_model_alias(REGISTERED_MODEL_NAME, CHAMPION_ALIAS, version.version)
     print(f"Registered: {REGISTERED_MODEL_NAME} version {version.version} -> @{CHAMPION_ALIAS}")
+    return version.version
+
+
+def export_for_app(model, model_name, threshold, version):
+    """Save what the deployed app needs inside the project (small files, in Git).
+
+    Why? mlflow.db saves the FULL path of each model (C:/Users/...).
+    On another machine (e.g. Streamlit Cloud) that path does not exist -> the model can't load.
+    So we save a copy of the @champion model in models/champion/ -> the app loads it with no MLflow database.
+    """
+    # 1) The model -> save_model needs a new folder -> delete the old champion first
+    shutil.rmtree(CHAMPION_DIR, ignore_errors=True)
+    mlflow.sklearn.save_model(model, CHAMPION_DIR, serialization_format="cloudpickle")
+
+    # 2) Its info (model_name, threshold, version) -> a small JSON file next to it
+    info = {"model_name": model_name, "threshold": threshold, "version": str(version)}
+    CHAMPION_INFO_PATH.write_text(json.dumps(info, indent=2))
+    print("Saved the champion model for the app:", CHAMPION_DIR)
+
+    # 3) A small test sample -> test.csv is too big for Git (all the frauds + normal rows)
+    test = pd.read_csv(TEST_PATH)
+    frauds = test[test[TARGET] == 1]
+    normal = test[test[TARGET] == 0].sample(SAMPLE_SIZE - len(frauds), random_state=RANDOM_STATE)
+    sample = pd.concat([frauds, normal]).sample(frac=1, random_state=RANDOM_STATE)   # shuffle
+    SAMPLE_PATH.parent.mkdir(exist_ok=True)
+    sample.to_csv(SAMPLE_PATH, index=False)
+    print(f"Saved a test sample for the app: {SAMPLE_PATH} ({len(sample)} rows, {len(frauds)} frauds)")
 
 
 if __name__ == "__main__":
@@ -162,4 +191,7 @@ if __name__ == "__main__":
     metrics = evaluate_on_test(model, model_name, run_id, threshold, X_test, y_test)
 
     print("\n4) Save the reports and register the model")
-    save_results(runs, model_name, run_id, threshold, metrics)
+    version = save_results(runs, model_name, run_id, threshold, metrics)
+
+    print("\n5) Export the champion for the app (models/champion/ + a test sample)")
+    export_for_app(model, model_name, threshold, version)

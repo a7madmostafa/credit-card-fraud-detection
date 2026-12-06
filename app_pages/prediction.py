@@ -2,7 +2,7 @@
 prediction.py - use the best model from the app.
 
 Two ways:
-1. Random transaction -> pick one from the test set and see what the model says
+1. Random transaction -> pick one from the test sample and see what the model says
 2. Upload a CSV       -> predict many transactions and download the result
 
 We reuse get_model() (champion.py) and predict_fraud() (src/predict.py) -> no new prediction code.
@@ -11,7 +11,7 @@ We reuse get_model() (champion.py) and predict_fraud() (src/predict.py) -> no ne
 import pandas as pd
 import streamlit as st
 
-from config import TEST_PATH, TARGET, DROP_COLUMNS
+from config import SAMPLE_PATH, TARGET, DROP_COLUMNS
 from predict import predict_fraud
 from app_pages.champion import get_model
 
@@ -19,9 +19,10 @@ from app_pages.champion import get_model
 FEATURES = [col for col in [f"V{i}" for i in range(1, 29)] + ["Amount"] if col not in DROP_COLUMNS]
 
 
+# Not test.csv: it is not in Git (too big) -> evaluate.py saves a small sample of it (in Git)
 @st.cache_data
 def load_test_data():
-    return pd.read_csv(TEST_PATH)
+    return pd.read_csv(SAMPLE_PATH)
 
 
 st.title("🔎 Predict fraud")
@@ -33,6 +34,11 @@ if best is None:
     st.warning("No trained model yet. Run `uv run main.py` first, then refresh this page.")
     st.stop()
 
+# No sample yet? -> same idea
+if not SAMPLE_PATH.exists():
+    st.warning("No test sample yet. Run `uv run src/evaluate.py` first, then refresh this page.")
+    st.stop()
+
 test = load_test_data()
 st.write(f"Model: **{best['model_name']}** (version {best['version']}) | threshold: **{best['threshold']:.3f}** "
          "→ fraud if the probability is above the threshold")
@@ -42,7 +48,7 @@ tab_random, tab_upload = st.tabs(["🎲 Random transaction", "📁 Upload a CSV"
 
 # ---------- Tab 1: random transaction ----------
 with tab_random:
-    st.write("Pick a transaction from the **test set** (the model never saw it).")
+    st.write("Pick a transaction from a sample of the **test set** (the model never saw it).")
     only_frauds = st.checkbox("Pick only from real frauds")
 
     # st.button -> True only on the click

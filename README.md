@@ -83,7 +83,9 @@ uv run src/evaluate.py --list             # the trained models in the terminal
 credit-card-fraud-detection/
 ├── data/
 │   ├── raw/creditcard.csv         # original data (download, git-ignored)
-│   └── cleaned/                   # train.csv, test.csv (created by src/data.py)
+│   ├── cleaned/                   # train.csv, test.csv (created by src/data.py)
+│   └── sample/test_sample.csv     # 2,000 test rows for the app (created by src/evaluate.py, in Git)
+├── models/champion/               # a copy of the @champion model for the app (created by src/evaluate.py, in Git)
 ├── notebooks/
 │   ├── 01_eda.ipynb               # explore the data + save train/test
 │   ├── 02_experiments.ipynb       # try models quickly
@@ -93,7 +95,7 @@ credit-card-fraud-detection/
 │   ├── data.py                    # clean + split
 │   ├── models.py                  # the models + their grids
 │   ├── train.py                   # GridSearchCV + MLflow (one model)
-│   ├── evaluate.py                # best model, threshold, test, registry
+│   ├── evaluate.py                # best model, threshold, test, registry, export for the app
 │   └── predict.py                 # predictions for a CSV
 ├── app_pages/
 │   ├── champion.py                # get_model(): the @champion model (cached per version)
@@ -106,6 +108,24 @@ credit-card-fraud-detection/
 ├── pyproject.toml / uv.lock       # packages (uv)
 └── README.md
 ```
+
+## ☁️ Deploy on Streamlit Community Cloud
+
+The app does **not** need the MLflow database (`mlflow.db` saves full paths like `C:/Users/...`, so it breaks on another machine).
+It only needs files that are already in Git:
+
+- `models/champion/` → the @champion model + `info.json` (name, threshold, version)
+- `data/sample/test_sample.csv` → 2,000 test rows (all 95 frauds) for the Predict page
+- `reports/` → the numbers and charts of the Home page
+
+Deploy:
+
+1. Push the repo to GitHub
+2. On [share.streamlit.io](https://share.streamlit.io) → **Create app** → choose the repo, branch `main`, file `app.py`
+3. **Advanced settings** → Python **3.13** (our `pyproject.toml` needs ≥ 3.13; you can't change it after deploying)
+4. Deploy → the packages are installed from `uv.lock`
+
+> 💡 The **Explore the data** page needs `creditcard.csv` (150 MB, not in Git) → online it shows a message instead of the charts.
 
 ## 🗺️ The steps
 

@@ -11,10 +11,13 @@ wheels/
 
 # Data (too big for Git -> download it from Kaggle)
 data/**/*.csv
+# ...but keep the small test sample for the deployed app (created by src/evaluate.py)
+!data/sample/test_sample.csv
 
 # MLflow (runs and models are created on every run)
-# mlflow.db
-# mlruns/
+# The app does not need them: it uses models/champion/ (exported by src/evaluate.py)
+mlflow.db
+mlruns/
 
 # Predictions (big file, created by: uv run src/predict.py)
 reports/predictions.csv

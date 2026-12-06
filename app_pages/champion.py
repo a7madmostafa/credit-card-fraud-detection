@@ -18,8 +18,9 @@ def load_cached(version):
 def get_model():
     """The current @champion model, or None if there is no model yet.
 
-    On every page run: ask which version is @champion (fast), then load it from the cache.
-    main.py moved @champion to a new version? -> a new key -> the new model is loaded.
+    On every page run: read which version is @champion (models/champion/info.json, fast),
+    then load it from the cache.
+    main.py exported a new champion? -> a new key -> the new model is loaded.
     """
     version = get_champion_version()
     if version is None:

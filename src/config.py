@@ -16,6 +16,12 @@ TRAIN_PATH = CLEANED_DIR / "train.csv"
 TEST_PATH = CLEANED_DIR / "test.csv"
 REPORTS_DIR = PROJECT_ROOT / "reports"
 
+# What the deployed app needs (in Git, small): a copy of the @champion model + a small test sample
+CHAMPION_DIR = PROJECT_ROOT / "models" / "champion"
+CHAMPION_INFO_PATH = CHAMPION_DIR / "info.json"   # model_name, threshold, version
+SAMPLE_PATH = PROJECT_ROOT / "data" / "sample" / "test_sample.csv"
+SAMPLE_SIZE = 2000   # all the test frauds + normal rows up to 2000
+
 # ---------- Data ----------
 TARGET = "Class"   # 1 = fraud, 0 = normal
 DROP_COLUMNS = ["Time", "V13", "V15", "V22", "V23", "V24", "V25", "V26"]   # notebook 02

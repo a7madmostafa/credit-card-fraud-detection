@@ -2,7 +2,7 @@
 predict.py - use the best model on new transactions.
 
 What it does:
-1. Load the @champion model and its threshold from the MLflow Model Registry
+1. Load the @champion model and its threshold from models/champion/ (exported by evaluate.py)
 2. Read a CSV file of transactions
 3. Add 2 columns: fraud_probability and is_fraud
 4. Save the result to a new CSV file
@@ -13,37 +13,34 @@ How to run it (after evaluate.py):
 """
 
 import argparse
+import json
 
 import pandas as pd
-import mlflow
 import mlflow.sklearn
-from mlflow import MlflowClient
-from mlflow.exceptions import MlflowException
 
-from config import (
-    TEST_PATH, REPORTS_DIR, TARGET, DROP_COLUMNS,
-    MLFLOW_TRACKING_URI, REGISTERED_MODEL_NAME, CHAMPION_ALIAS,
-)
+from config import TEST_PATH, REPORTS_DIR, TARGET, DROP_COLUMNS, CHAMPION_DIR, CHAMPION_INFO_PATH
 
+
+# Why not load from the Model Registry (models:/fraud-detector@champion)?
+# mlflow.db saves the FULL path of each model (C:/Users/...) -> it breaks on another machine.
+# evaluate.py exports a copy of @champion to models/champion/ -> it works anywhere (e.g. Streamlit Cloud).
 
 def get_champion_version():
-    """Which version is @champion now? -> e.g. "1". Fast: only asks the database, loads no model.
+    """Which version is @champion now? -> e.g. "2". Fast: only reads info.json, loads no model.
     Returns None if there is no champion yet (run evaluate.py first)."""
-    mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
-    try:
-        return MlflowClient().get_model_version_by_alias(REGISTERED_MODEL_NAME, CHAMPION_ALIAS).version
-    except MlflowException:
+    if not CHAMPION_INFO_PATH.exists():
         return None
+    return json.loads(CHAMPION_INFO_PATH.read_text())["version"]
 
 
 def load_model_version(version):
-    """Load one registered version + its tags -> {"model_name", "threshold", "version", "model"}."""
-    tags = MlflowClient().get_model_version(REGISTERED_MODEL_NAME, version).tags
+    """Load the exported champion + its info -> {"model_name", "threshold", "version", "model"}."""
+    info = json.loads(CHAMPION_INFO_PATH.read_text())
     return {
-        "model_name": tags["model_name"],
-        "threshold": float(tags["threshold"]),   # tags are saved as text
+        "model_name": info["model_name"],
+        "threshold": float(info["threshold"]),
         "version": version,
-        "model": mlflow.sklearn.load_model(f"models:/{REGISTERED_MODEL_NAME}/{version}"),
+        "model": mlflow.sklearn.load_model(str(CHAMPION_DIR)),   # a folder path, no MLflow database
     }
 
 
@@ -74,7 +71,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", default=REPORTS_DIR / "predictions.csv", help="where to save the result")
     args = parser.parse_args()
 
-    print(f"Loading {REGISTERED_MODEL_NAME}@{CHAMPION_ALIAS} from the Model Registry...")
+    print("Loading the champion model from:", CHAMPION_DIR)
     best = load_best_model()
     if best is None:
         raise SystemExit("No champion model yet -> run evaluate.py first")

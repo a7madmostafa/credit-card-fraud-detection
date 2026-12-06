@@ -1,6 +1,6 @@
 """
 home.py - the first page: what the project is and how good the model is.
-The model comes from the MLflow Model Registry (@champion), the numbers from reports/.
+The model comes from models/champion/ (a copy of @champion), the numbers from reports/.
 """
 
 import pandas as pd
